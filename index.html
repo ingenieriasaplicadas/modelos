@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVA Architecture 3D – Visor eléctrico</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<style>
+:root{--bg:#0f1419;--pn:#171d24;--ln:#2a333d;--tx:#e6eaee;--mu:#8b97a4;--ac:#3b82f6;--lt:#fbbf24}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:14px "Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--tx);display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;background:var(--pn);border-bottom:1px solid var(--ln)}
+.brand{font-weight:800;font-size:16px;margin-right:12px;line-height:1.1}.brand small{display:block;color:var(--ac);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+button,label.b{font:inherit;font-weight:600;padding:7px 12px;border-radius:5px;border:1px solid var(--ln);background:#222a33;color:var(--tx);cursor:pointer}
+button:hover,label.b:hover{border-color:var(--ac)}button.on,.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.sp{margin-left:auto}
+main{display:grid;grid-template-columns:1fr 350px;min-height:0}
+#stage{position:relative;min-height:0;background:#1a2028;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#c2{cursor:grab}#c3{display:none}
+#hint{position:absolute;inset:0;display:grid;place-items:center;color:var(--mu);text-align:center;pointer-events:none;padding:20px}
+#xh{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);display:none;pointer-events:none;z-index:2}
+#tourhud{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:94%;background:rgba(23,29,36,.94);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--mu);z-index:4}
+#tourhud button{padding:4px 10px;font-size:12px}
+#tourfab{position:absolute;right:12px;top:12px;display:none;z-index:3;padding:11px 18px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#stage[data-m="3d"][data-h="1"][data-t="0"] #tourfab{display:block}
+#joy{position:absolute;left:18px;bottom:22px;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.3);display:none;touch-action:none;z-index:3}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(59,130,246,.75);pointer-events:none}
+#tbtns{position:absolute;right:18px;bottom:22px;display:none;flex-direction:column;gap:10px;z-index:3}
+#tbtns button{width:58px;height:58px;font-size:22px;padding:0;border-radius:50%;background:rgba(34,42,51,.85);touch-action:none;user-select:none;-webkit-user-select:none}
+#stage[data-t="1"][data-touch="1"] #joy{display:block}
+#stage[data-t="1"][data-touch="1"] #tbtns{display:flex}
+#stage[data-touch="1"] #xh{display:none!important}
+#stage[data-touch="1"] #tourhud{bottom:auto;top:8px}
+#stage[data-touch="1"] #tourhud button{padding:7px 11px;font-size:13px}
+aside{background:var(--pn);border-left:1px solid var(--ln);overflow:auto;padding:12px}
+h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mu)}h3:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:4px}.row:hover{background:#1f272f}
+.row span.n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+input[type=number]{width:60px;background:#10151a;color:var(--tx);border:1px solid var(--ln);border-radius:4px;padding:3px 5px}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--mu);cursor:pointer;flex:none}.dot.on{background:var(--lt);border-color:var(--lt);box-shadow:0 0 8px var(--lt)}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:6px}.kpi div{background:#10151a;border:1px solid var(--ln);border-radius:6px;padding:8px}
+.kpi b{display:block;font-size:20px}.kpi small{color:var(--mu)}
+.ly{border:1px solid var(--ln);border-radius:6px;padding:4px;margin-bottom:6px;background:#10151a}
+.ly input[type=number]{width:52px}small{color:var(--mu)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}.btns button{padding:6px 10px;font-size:13px}
+.gh{display:flex;align-items:center;gap:6px;margin:10px 0 2px;padding:4px 6px;background:#10151a;border-radius:4px}.gh b{flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh button{padding:2px 8px;font-size:12px}.gh input{width:54px}
+input[type=range]{width:100%}
+footer{padding:5px 14px;background:var(--pn);border-top:1px solid var(--ln);color:var(--mu);font-size:12px}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:1fr 260px}aside{border-left:0;border-top:1px solid var(--ln)}
+  header{padding:6px 8px;gap:6px}header button,header label.b{padding:6px 9px;font-size:13px}.brand{font-size:14px;margin-right:4px}}
+/* En teléfono, durante el recorrido: pantalla completa para el modelo */
+body.touch.tour{grid-template-rows:1fr}
+body.touch.tour header,body.touch.tour footer,body.touch.tour aside{display:none}
+body.touch.tour main{grid-template-columns:1fr;grid-template-rows:1fr}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Ing. Ermitaño Jerónimo<small>NOVA Architecture 3D</small></div>
+  <button id="t2" class="on">Plano 2D</button><button id="t3">Modelo 3D</button>
+  <label class="b p">Abrir archivos<input type="file" id="f" accept=".pdf,.png,.jpg,.jpeg,.webp,.ifc,.fbx,.glb,.gltf,.json" multiple hidden></label>
+  <span class="sp"></span>
+  <button id="tour">Recorrido</button><button id="on">Prender todas</button><button id="off">Apagar todas</button>
+  <button id="fit">Ajustar</button><button id="shot">Captura PNG</button><button id="savecfg">Guardar ajustes</button><button id="loadcfg">Cargar ajustes</button><button id="csv">Exportar CSV</button><button id="fs">Pantalla completa</button>
+  <input type="file" id="cfgf" accept=".json" hidden>
+</header>
+<main>
+  <div id="stage" data-m="2d" data-h="0" data-t="0" data-touch="0"><canvas id="c2"></canvas><canvas id="c3"></canvas><div id="hint">Arrastra aquí tus archivos (varios a la vez)<br>Arquitectura + eléctrico: IFC / FBX / GLB se unen como capas · PDF/imagen = plano 2D</div>
+    <div id="xh"></div>
+    <button id="tourfab" class="p">🚶 Recorrido</button>
+    <div id="joy"><div id="knob"></div></div>
+    <div id="tbtns"><button id="tup" aria-label="Subir">▲</button><button id="tdn" aria-label="Bajar">▼</button></div>
+    <div id="tourhud"><span id="tourtxt"></span><span id="tourlv" class="btns"></span><button id="tourghost">Atravesar muros: Sí</button><button id="tournight">Noche</button><button id="tourexit">Salir</button></div>
+  </div>
+  <aside>
+    <h3>Resumen</h3><div class="kpi" id="kpi"></div>
+    <h3>Capas del modelo 3D</h3><div id="layers"></div>
+    <h3>Niveles (ver hasta…)</h3><div class="btns" id="lv"><small>Se llenan al cargar un IFC</small></div>
+    <h3>Simulación</h3>
+    <div class="btns"><button id="noche">Noche</button><button id="dia">Día</button><button id="seq">Secuencia</button><button id="top">Vista planta</button></div>
+    <h3>Ambiente</h3>
+    <label>Oscuridad <input type="range" id="d" min="0" max="95" value="70"></label>
+    <label>Corte por altura <input type="range" id="cut" min="1" max="100" value="100"></label>
+    <label>Intensidad de lámparas <input type="range" id="li" min="30" max="250" value="100"></label>
+    <label>Alcance de lámparas <input type="range" id="lr" min="50" max="160" value="100"></label>
+    <label class="row"><input type="checkbox" id="sep" checked> Separar la luz por planta</label>
+    <label class="row"><input type="checkbox" id="xray" checked> Ver halos de luz a través de muros</label>
+    <div class="btns"><button id="rot">Girar eje del modelo</button></div>
+    <h3>Luminarias <small style="text-transform:none">(clic para prender/apagar · W editable · W de grupo arriba)</small></h3><div id="list"></div>
+  </aside>
+</main>
+<footer id="st">Listo. Abre el IFC de arquitectura y el eléctrico juntos.</footer>
+<script>
+const $=s=>document.querySelector(s),c2=$('#c2'),c3=$('#c3'),ctx=c2.getContext('2d'),st=t=>$('#st').textContent=t;
+const IS_TOUCH=matchMedia('(pointer:coarse)').matches;
+if(IS_TOUCH)document.body.classList.add('touch');
+let lastPT='mouse';
+let mode='2d',base=null,view={x:0,y:0,k:1},dark=.7,items={2:[],3:[]},seqId=0,layers=[],bounds=new THREE.Box3(),cutY=1e9,gkeys=[],LE=[],LNM=[];
+const cur=()=>items[mode==='2d'?2:3];
+
+/* Sincroniza el estado visual (botón flotante, controles táctiles, pantalla completa en teléfono) */
+function sync(){
+  const s=$('#stage');
+  s.dataset.m=mode;s.dataset.h=layers.length?1:0;s.dataset.t=(typeof tour!=='undefined'&&tour.on)?1:0;s.dataset.touch=IS_TOUCH?1:0;
+  document.body.classList.toggle('tour',typeof tour!=='undefined'&&tour.on);
+}
+
+/* ---------- Panel ---------- */
+function kpi(){
+  const a=cur(),on=a.filter(l=>l.on),W=x=>x.reduce((s,l)=>s+(+l.w||0),0),cn={};
+  if(mode==='3d')layers.forEach(l=>Object.entries(l.counts).forEach(([n,v])=>cn[n]=(cn[n]||0)+v));
+  $('#kpi').innerHTML=`<div><b>${a.length}</b><small>Luminarias</small></div><div><b>${on.length}</b><small>Encendidas</small></div>
+  <div><b>${W(a)} W</b><small>Carga instalada</small></div><div><b>${W(on)} W</b><small>Carga encendida</small></div>`+
+  Object.entries(cn).map(([n,v])=>`<div><b>${v}</b><small>${n}</small></div>`).join('');
+}
+function panel(){
+  kpi();const a=cur(),g={};
+  a.forEach((l,i)=>(g[l.type]=g[l.type]||[]).push(i));gkeys=Object.keys(g);
+  $('#list').innerHTML=gkeys.map((t,gi)=>{
+    const ws=[...new Set(g[t].map(i=>a[i].w))],same=ws.length===1?ws[0]:'';
+    return `<div class="gh"><b title="${t}">${t}</b><small>${g[t].length}</small><input type="number" min="0" placeholder="W" title="W para todo el grupo" value="${same}" data-gw="${gi}"><button data-g="${gi}" data-s="1">Prender</button><button data-g="${gi}" data-s="0">Apagar</button></div>`+
+    g[t].map(i=>`<div class="row"><span class="dot ${a[i].on?'on':''}" data-i="${i}"></span><span class="n">${a[i].name}</span><input type="number" min="0" value="${a[i].w}" data-w="${i}"> W</div>`).join('')
+  }).join('')||'<small>Sin luminarias</small>';
+}
+$('#list').onclick=e=>{
+  const d=e.target.dataset;
+  if(d.i!=null)toggle(cur()[d.i]);
+  if(d.g!=null){seqId++;cur().forEach(l=>{if(l.type===gkeys[d.g])l.on=d.s==='1'});apply()}
+};
+$('#list').oninput=e=>{const i=e.target.dataset.w;if(i!=null){cur()[i].w=+e.target.value;kpi();if(mode==='3d')spr()}};
+$('#list').onchange=e=>{
+  const gi=e.target.dataset.gw;if(gi==null)return;const v=+e.target.value;if(!(v>=0)||e.target.value==='')return;
+  cur().forEach(l=>{if(l.type===gkeys[gi])l.w=v});panel();if(mode==='3d')spr();
+};
+function toggle(l){l.on=!l.on;apply()}
+function setAll(v){seqId++;cur().forEach(l=>l.on=v);apply()}
+function apply(){mode==='2d'?draw():light3();panel()}
+$('#on').onclick=()=>setAll(true);$('#off').onclick=()=>setAll(false);
+$('#csv').onclick=()=>{
+  const r=['Tipo,Nombre,Watts,Estado',...cur().map(l=>`"${l.type}","${l.name}",${l.w},${l.on?'Encendida':'Apagada'}`)];
+  const u=URL.createObjectURL(new Blob(['\ufeff'+r.join('\n')],{type:'text/csv'})),x=document.createElement('a');x.href=u;x.download='cuadro-luminarias.csv';x.click();
+};
+
+/* ---------- Captura PNG ---------- */
+$('#shot').onclick=()=>{
+  let url;
+  if(mode==='3d'&&layers.length){packLights();rd.render(scene,cam);url=c3.toDataURL('image/png')}
+  else if(mode==='2d'&&base)url=c2.toDataURL('image/png');
+  else return st('No hay nada que capturar todavía.');
+  const a=document.createElement('a');a.href=url;a.download='simulacion-'+(mode==='3d'?'3d':'plano')+'.png';a.click();
+  st('Captura guardada.');
+};
+
+/* ---------- Guardar / cargar ajustes ---------- */
+$('#savecfg').onclick=()=>{
+  const o={v:1,dark,cut:+$('#cut').value,li:+$('#li').value,lr:+$('#lr').value,sep:$('#sep').checked,xray:$('#xray').checked,
+    layers:Object.fromEntries(layers.map(l=>[l.name,l.op])),
+    lights:Object.fromEntries(items[3].map(l=>[l.layer.name+'|'+l.name,{w:l.w,on:l.on}]))};
+  const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='ajustes-visor.json';a.click();
+  st('Ajustes guardados ('+items[3].length+' luminarias).');
+};
+function loadCfg(txt){
+  let o;try{o=JSON.parse(txt)}catch(_){return st('El archivo de ajustes no es válido.')}
+  if(!layers.length)return st('Abre primero los IFC y luego carga los ajustes.');
+  ['cut','li','lr'].forEach(k=>{if(o[k]!=null)$('#'+k).value=o[k]});
+  if(o.sep!=null)$('#sep').checked=!!o.sep;if(o.xray!=null)$('#xray').checked=!!o.xray;
+  if(o.dark!=null)setDark(o.dark);
+  UK.value.set($('#li').value/100,$('#lr').value/100);USEP.value=$('#sep').checked?1:0;
+  layers.forEach(l=>{if(o.layers&&o.layers[l.name]!=null){l.op=o.layers[l.name];applyOp(l)}});
+  let n=0;items[3].forEach(l=>{const s=o.lights&&o.lights[l.layer.name+'|'+l.name];if(s){l.w=s.w;l.on=s.on;n++}});
+  updateCut();layersUI();apply();st('Ajustes cargados ('+n+' luminarias).');
+}
+$('#loadcfg').onclick=()=>$('#cfgf').click();
+$('#cfgf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)loadCfg(await f.text())};
+
+/* ---------- Simulación ---------- */
+function setDark(v){dark=v;$('#d').value=Math.round(v*100);ambient();draw()}
+$('#noche').onclick=()=>{setDark(.9);setAll(true)};
+$('#dia').onclick=()=>{setDark(0);setAll(false)};
+$('#seq').onclick=async()=>{
+  const a=cur(),my=++seqId;a.forEach(l=>l.on=false);apply();
+  for(const l of a){
+    await new Promise(r=>setTimeout(r,Math.max(40,5000/a.length)));
+    if(my!==seqId)return;l.on=true;apply();
+  }
+};
+$('#top').onclick=()=>{
+  if(mode!=='3d'||!layers.length)return;
+  const c=bounds.getCenter(new THREE.Vector3()),s=bounds.getSize(new THREE.Vector3()),d=Math.max(s.x,s.z)*1.3||10;
+  cam.position.set(c.x,c.y+d,c.z+.001);ctl.target.copy(c);ctl.update();
+};
+
+/* ---------- Pestañas y carga ---------- */
+function setMode(m){
+  if(m!=='3d'&&tour.on)exitTour();
+  mode=m;$('#t2').classList.toggle('on',m==='2d');$('#t3').classList.toggle('on',m==='3d');
+  c2.style.display=m==='2d'?'block':'none';c3.style.display=m==='3d'?'block':'none';
+  $('#hint').style.display=(m==='2d'?base:layers.length)?'none':'grid';sync();resize();panel();
+}
+$('#t2').onclick=()=>setMode('2d');$('#t3').onclick=()=>setMode('3d');
+async function open(f){
+  const ext=f.name.split('.').pop().toLowerCase();st('Cargando '+f.name+'…');
+  try{
+    if(ext==='json')loadCfg(await f.text());
+    else if(ext==='ifc')await loadIFC(f);else if(ext==='fbx'||ext==='glb'||ext==='gltf')await loadMesh(f,ext);else await load2D(f,ext);
+  }catch(e){console.error(e);st('Error al abrir '+f.name+': '+(e.message||e))}
+}
+async function openMany(list){for(const f of list)await open(f)}
+$('#f').onchange=e=>{const fs=[...e.target.files];e.target.value='';openMany(fs)};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();openMany([...e.dataTransfer.files])});
+
+/* ---------- 2D: plano PDF/imagen ---------- */
+async function load2D(f,ext){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const c=document.createElement('canvas');
+  if(ext==='pdf'){
+    const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,p=await d.getPage(1),vp=p.getViewport({scale:2});
+    c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  }else{
+    const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(f)});
+    c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);
+  }
+  base=c;detect();setMode('2d');fit2();st(f.name+' · '+items[2].length+' luminarias detectadas por color');
+}
+function detect(){
+  const W=base.width,H=base.height,px=base.getContext('2d').getImageData(0,0,W,H).data,seen=new Uint8Array(W*H);
+  const blue=i=>{const r=px[i*4],g=px[i*4+1],b=px[i*4+2];return b>120&&r<90&&g<90&&b-r>70};
+  const out=[];
+  for(let s=0;s<W*H;s++){
+    if(seen[s]||!blue(s))continue;
+    const q=[s];seen[s]=1;let n=0,sx=0,sy=0,x0=W,x1=0,y0=H,y1=0;
+    while(q.length){
+      const i=q.pop(),x=i%W,y=(i/W)|0;n++;sx+=x;sy+=y;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<W*H&&!seen[j]&&blue(j)&&Math.abs(j%W-x)<=1){seen[j]=1;q.push(j)}
+    }
+    const w=x1-x0+1,h=y1-y0+1;
+    if(n>=100&&w>=10&&sx/n<W*.84)out.push({x:sx/n,y:sy/n,r:Math.max(w,h),on:true,w:12,type:'Luminarias del plano'});
+  }
+  out.sort((a,b)=>a.y-b.y||a.x-b.x).forEach((l,i)=>l.name='Luminaria L'+(i+1));
+  items[2]=out;panel();
+}
+function draw(){
+  const d=devicePixelRatio||1;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c2.width,c2.height);
+  if(!base)return;
+  ctx.setTransform(view.k*d,0,0,view.k*d,view.x*d,view.y*d);ctx.drawImage(base,0,0);
+  ctx.fillStyle='rgba(6,10,26,'+dark+')';ctx.fillRect(0,0,base.width,base.height);
+  ctx.globalCompositeOperation='lighter';
+  items[2].forEach(l=>{
+    if(!l.on)return;const R=l.r*9,g=ctx.createRadialGradient(l.x,l.y,0,l.x,l.y,R);
+    g.addColorStop(0,'rgba(255,236,170,.95)');g.addColorStop(.12,'rgba(255,214,120,.55)');g.addColorStop(1,'rgba(255,190,90,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(l.x,l.y,R,0,7);ctx.fill();
+  });
+  ctx.globalCompositeOperation='source-over';
+  items[2].forEach(l=>{if(l.on)return;ctx.strokeStyle='#9aa4b0';ctx.lineWidth=2/view.k;ctx.beginPath();ctx.arc(l.x,l.y,l.r*.8,0,7);ctx.stroke()});
+}
+function fit2(){
+  if(!base)return;const r=$('#stage').getBoundingClientRect(),m=30;
+  view.k=Math.min((r.width-m)/base.width,(r.height-m)/base.height);
+  view.x=(r.width-base.width*view.k)/2;view.y=(r.height-base.height*view.k)/2;draw();
+}
+c2.addEventListener('wheel',e=>{
+  e.preventDefault();const r=c2.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+  const k=Math.min(Math.max(view.k*(e.deltaY<0?1.12:1/1.12),.05),30),s=k/view.k;
+  view.x=cx-(cx-view.x)*s;view.y=cy-(cy-view.y)*s;view.k=k;draw();
+},{passive:false});
+let dn=null,moved=false;
+c2.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY};moved=false;c2.setPointerCapture(e.pointerId)});
+c2.addEventListener('pointermove',e=>{
+  if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;
+  if(!moved&&Math.hypot(dx,dy)<5)return;moved=true;view.x+=dx;view.y+=dy;dn={x:e.clientX,y:e.clientY};draw();
+});
+c2.addEventListener('pointerup',e=>{
+  if(dn&&!moved){
+    const r=c2.getBoundingClientRect(),x=(e.clientX-r.left-view.x)/view.k,y=(e.clientY-r.top-view.y)/view.k;
+    const l=items[2].find(l=>Math.hypot(l.x-x,l.y-y)<l.r*1.2);if(l)toggle(l);
+  }
+  dn=null;
+});
+
+/* ---------- 3D: escena ---------- */
+const rd=new THREE.WebGLRenderer({canvas:c3,antialias:true});rd.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.05,3000),ctl=new THREE.OrbitControls(cam,c3);
+const amb=new THREE.HemisphereLight(0xffffff,0x445566,1),sun=new THREE.DirectionalLight(0xffffff,.6);
+sun.position.set(5,10,7);scene.add(amb,sun);scene.background=new THREE.Color(0x1a2028);
+const world=new THREE.Group(),glow=new THREE.Group(),plane=new THREE.Plane(new THREE.Vector3(0,-1,0),0);
+scene.add(world,glow);
+function ambient(){const a=1-dark;amb.intensity=.05+a*1.1;sun.intensity=a*.7}
+
+/* Iluminación simulada: cada luminaria encendida alumbra paredes y pisos cercanos (sin el límite de luces de three.js).
+   - El alcance y el brillo de cada lámpara dependen de sus watts; las luces se suman con tope suave.
+   - uK.x = intensidad general, uK.y = alcance general (deslizadores).
+   - Separar por planta: la lámpara solo ilumina superficies de su mismo nivel (niveles leídos del IFC).
+     El nivel de cada lámpara viaja codificado en w: w + 1000*nivel. */
+const NL=192,LU=Array.from({length:NL},()=>new THREE.Vector4()),UC={value:0},ULV={value:LU},UK={value:new THREE.Vector2(1,1)},
+  ULE={value:[0,0,0,0,0,0,0,0]},ULN={value:0},USEP={value:1};
+$('#li').oninput=$('#lr').oninput=()=>UK.value.set($('#li').value/100,$('#lr').value/100);
+$('#sep').onchange=()=>USEP.value=$('#sep').checked?1:0;
+function patch(m){
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uL=ULV;sh.uniforms.uC=UC;sh.uniforms.uK=UK;sh.uniforms.uLE=ULE;sh.uniforms.uLN=ULN;sh.uniforms.uSep=USEP;
+    sh.vertexShader=sh.vertexShader.replace('void main() {','varying vec3 vWP;\nvoid main() {')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vWP;uniform vec4 uL['+NL+'];uniform int uC;uniform vec2 uK;uniform float uLE[8];uniform int uLN;uniform float uSep;\nvoid main() {')
+    .replace('#include <tonemapping_fragment>',`{vec3 N=normalize(normal);float acc=0.,fl=0.;
+      for(int j=0;j<8;j++){if(j<uLN&&vWP.y+.05>=uLE[j])fl=float(j);}
+      for(int i=0;i<${NL};i++){if(i>=uC)break;vec4 L=uL[i];float lv=floor(L.w/1000.);
+        if(uSep>.5&&abs(lv-fl)>.5)continue;
+        vec3 d=L.xyz+vViewPosition;float r=length(d),w=max(L.w-lv*1000.,1.),R=(3.2+1.3*sqrt(w/10.))*uK.y;
+        if(r<R){float q=r/R,a=1.-q*q;a*=a;acc+=a*pow(w/10.,.35)*(.1+.9*max(dot(N,d/r),0.));}}
+      float lit=1.8*(1.-exp(-acc*uK.x*1.3/1.8));
+      gl_FragColor.rgb+=diffuseColor.rgb*vec3(1.,.84,.6)*lit;gl_FragColor.a=min(1.,gl_FragColor.a+lit*.35);}
+      #include <tonemapping_fragment>`);
+  };
+}
+const gtex=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,'rgba(255,240,190,1)');r.addColorStop(.25,'rgba(255,200,110,.5)');r.addColorStop(1,'rgba(255,170,60,0)');
+  g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);
+})();
+const vis=l=>l.layer.root.visible&&l.wp.y<=cutY;
+function packLights(){
+  cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  let n=0;const v=new THREE.Vector3();
+  for(const l of items[3]){
+    if(!l.on||!vis(l))continue;
+    v.copy(l.wp).applyMatrix4(cam.matrixWorldInverse);LU[n].set(v.x,v.y,v.z,Math.min(+l.w>0?+l.w:10,999)+1000*(l.lv||0));
+    if(++n>=NL)break;
+  }
+  UC.value=n;
+}
+function spr(){
+  items[3].forEach(l=>{
+    const s=l.sp,k=Math.sqrt(Math.max(+l.w||10,1)/10);
+    s.visible=vis(l);s.scale.setScalar(l.on?.8+.2*k:.28);
+    s.material.opacity=l.on?.9:.5;s.material.color.setHex(l.on?0xffffff:0x8899aa);
+    s.material.depthTest=!$('#xray').checked;
+  });
+}
+function light3(){
+  items[3].forEach(l=>l.mats.forEach(m=>m.emissive&&m.emissive.setHex(l.on?0xffd070:0)));spr();
+}
+$('#xray').onchange=spr;
+function refreshBounds(){bounds=new THREE.Box3().setFromObject(world);updateCut()}
+function updateCut(){
+  const v=+$('#cut').value;
+  if(v>=100||bounds.isEmpty()){cutY=1e9;rd.clippingPlanes=[]}
+  else{cutY=bounds.min.y+(bounds.max.y-bounds.min.y)*v/100;plane.constant=cutY;rd.clippingPlanes=[plane]}
+  spr();
+}
+$('#cut').oninput=updateCut;
+/* Niveles del IFC (se unen los que están a menos de 1 m) y nivel de cada lámpara */
+function calcLevels(){
+  const s=layers.flatMap(l=>l.storeys||[]).sort((a,b)=>a.el-b.el),g=[];
+  s.forEach(x=>{const p=g[g.length-1];if(p&&x.el-p.el<1)g[g.length-1]=x;else g.push(x)});
+  const gg=g.slice(0,8);LE=gg.map(x=>x.el);LNM=gg.map(x=>x.n);
+  ULN.value=LE.length;for(let i=0;i<8;i++)ULE.value[i]=LE[i]!=null?LE[i]:0;
+  items[3].forEach(l=>{let k=0;LE.forEach((e,i)=>{if(l.wp.y+.05>=e)k=i});l.lv=k});
+}
+function updateWP(){
+  layers.forEach(L=>{
+    L.root.updateMatrixWorld(true);
+    L.lights.forEach(x=>{new THREE.Box3().setFromObject(x.obj).getCenter(x.wp);x.wp.y-=.08;x.sp.position.copy(x.wp)});
+  });
+  refreshBounds();calcLevels();
+}
+function fit3(){
+  if(!layers.length)return;refreshBounds();
+  const s=bounds.getSize(new THREE.Vector3()),c=bounds.getCenter(new THREE.Vector3()),d=Math.max(s.x,s.y,s.z)*1.4||10;
+  cam.position.set(c.x+d*.7,c.y+d*.6,c.z+d*.7);ctl.target.copy(c);ctl.update();
+}
+
+/* ---------- Recorrido en primera persona ----------
+   Modo "atravesar muros" (fantasma): sin colisiones ni gravedad, vuelo libre en la dirección de la mirada.
+   Teléfono: joystick virtual (mover), arrastrar para mirar, botones ▲▼ (subir/bajar), toque en lámpara = prender/apagar. */
+const tour={on:false,x:0,y:0,z:0,cy:0,vy:0,yaw:0,pitch:0,keys:{},all:[],list:[],lvl:0,drag:false,saved:null,ground:false,
+    ghost:true,joy:{x:0,y:0},up:false,dn:false},
+  EYE=1.65,RAD=.3,STEP=.45,UPV=new THREE.Vector3(0,1,0),DOWN=new THREE.Vector3(0,-1,0),rc=new THREE.Raycaster();
+function refreshNear(){
+  const x=tour.x,z=tour.z;
+  tour.list=tour.all.filter(m=>m.bb.max.x>x-6&&m.bb.min.x<x+6&&m.bb.max.z>z-6&&m.bb.min.z<z+6);tour.lx=x;tour.lz=z;
+}
+const hit=(o,d,len)=>{rc.set(o,d);rc.near=0;rc.far=len;return rc.intersectObjects(tour.list,false)};
+function groundAt(x,z,fromY){const h=hit(new THREE.Vector3(x,fromY,z),DOWN,14);return h.length?h[0].point.y:null}
+function blocked(dx,dz){
+  const len=Math.hypot(dx,dz);if(len<1e-6)return false;const d=new THREE.Vector3(dx/len,0,dz/len);
+  for(const h of [.55,1.3])for(const a of(h===.55?[0,.6,-.6]:[0])){
+    if(hit(new THREE.Vector3(tour.x,tour.y+h,tour.z),d.clone().applyAxisAngle(UPV,a),RAD+len).length)return true;
+  }
+  return false;
+}
+function tp(i){
+  const pool=items[3].filter(l=>l.lv===i);if(!pool.length)return false;
+  const cnt={};pool.forEach(l=>cnt[l.type]=(cnt[l.type]||0)+1);
+  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],c=bounds.getCenter(new THREE.Vector3());
+  const l=pool.filter(l=>l.type===top).sort((a,b)=>Math.hypot(a.wp.x-c.x,a.wp.z-c.z)-Math.hypot(b.wp.x-c.x,b.wp.z-c.z))[0];
+  tour.x=l.wp.x;tour.z=l.wp.z;refreshNear();
+  const g=groundAt(l.wp.x,l.wp.z,l.wp.y-.1);tour.y=g!=null?g:l.wp.y-2.7;tour.vy=0;tour.cy=tour.y+EYE;tour.lvl=i;tour.ground=true;
+  return true;
+}
+function tourUI(){
+  $('#tourlv').innerHTML=LNM.map((n,i)=>items[3].some(l=>l.lv===i)?`<button data-t="${i}">${i+1} · ${n}</button>`:'').join('');
+}
+function ghostUI(){
+  const b=$('#tourghost');b.textContent='Atravesar muros: '+(tour.ghost?'Sí':'No');b.classList.toggle('on',tour.ghost);
+}
+function toggleGhost(){
+  tour.ghost=!tour.ghost;
+  if(!tour.ghost){refreshNear();tour.ground=false;tour.vy=0}
+  ghostUI();
+}
+function enterTour(){
+  if(mode!=='3d'||!layers.length)return st('Abre primero los IFC (arquitectura y eléctrico) y entra al modo 3D.');
+  world.updateMatrixWorld(true);
+  const all=[];
+  layers.forEach(L=>{if(!L.root.visible||L.lights.length)return;L.root.traverse(o=>{
+    if(o.isMesh&&o.geometry){o.geometry.computeBoundingBox();o.bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);all.push(o)}})});
+  if(!all.length)return st('Para el recorrido necesito la capa de arquitectura (la que no tiene luminarias).');
+  tour.all=all;
+  const i0=LE.findIndex((_,i)=>items[3].some(l=>l.lv===i));
+  if(i0<0)return st('No encontré luminarias para ubicar el punto de inicio del recorrido.');
+  tour.saved={pos:cam.position.clone(),tg:ctl.target.clone(),fov:cam.fov,xray:$('#xray').checked,cut:$('#cut').value,ops:layers.map(l=>l.op)};
+  ctl.enabled=false;cam.fov=70;cam.updateProjectionMatrix();cam.rotation.order='YXZ';
+  $('#xray').checked=false;$('#cut').value=100;updateCut();
+  layers.forEach(l=>{if(!l.lights.length){l.op=1;applyOp(l)}});layersUI();
+  tour.on=true;tour.keys={};tour.yaw=0;tour.pitch=0;tour.joy.x=tour.joy.y=0;tour.up=tour.dn=false;tp(i0);tourUI();ghostUI();spr();
+  $('#tourtxt').textContent=IS_TOUCH
+    ?'Joystick: moverte · arrastra la pantalla: mirar · ▲▼: subir/bajar · toca una lámpara: prender/apagar'
+    :'WASD mover · ratón mirar · Shift correr · Q/E subir-bajar · G atravesar muros · clic en una lámpara = prender/apagar · 1-9 ir a planta · R reaparecer · Esc suelta el ratón';
+  $('#tourhud').style.display='flex';$('#xh').style.display=IS_TOUCH?'none':'block';$('#tour').classList.add('on');
+  sync();
+  if(!IS_TOUCH){try{const p=c3.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(_){}}
+  st(IS_TOUCH?'Recorrido activo.':'Recorrido activo. Haz clic en la pantalla para mirar con el ratón; pulsa "Noche" para ver las lámparas encendidas.');
+}
+function exitTour(){
+  if(!tour.on)return;tour.on=false;tour.drag=false;tour.joy.x=tour.joy.y=0;tour.up=tour.dn=false;
+  $('#knob').style.transform='';
+  if(document.pointerLockElement)document.exitPointerLock();
+  const s=tour.saved;cam.position.copy(s.pos);ctl.target.copy(s.tg);cam.fov=s.fov;cam.updateProjectionMatrix();cam.rotation.order='XYZ';
+  ctl.enabled=true;ctl.update();
+  $('#xray').checked=s.xray;$('#cut').value=s.cut;updateCut();
+  layers.forEach((l,i)=>{if(s.ops[i]!=null){l.op=s.ops[i];applyOp(l)}});layersUI();spr();
+  $('#tourhud').style.display='none';$('#xh').style.display='none';$('#tour').classList.remove('on');
+  sync();
+  st('Recorrido terminado.');
+}
+function stepTour(dt){
+  dt=Math.min(dt,.05);const k=tour.keys,j=tour.joy;
+  tour.yaw+=((k.ArrowLeft?1:0)-(k.ArrowRight?1:0))*1.8*dt;
+  const cl=v=>Math.max(-1,Math.min(1,v)),
+    f=cl((k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0)+j.y),s=cl((k.KeyD?1:0)-(k.KeyA?1:0)+j.x),
+    run=k.ShiftLeft||k.ShiftRight,sy=Math.sin(tour.yaw),cy=Math.cos(tour.yaw),m=Math.hypot(f,s),mg=m?Math.min(1,m)/m:0;
+
+  if(tour.ghost){
+    /* Modo fantasma: atraviesa muros, pisos y todo. Vuela hacia donde miras. */
+    const sp=(run?8:3.2)*dt,cp=Math.cos(tour.pitch),sn=Math.sin(tour.pitch),ff=f*mg,ss=s*mg,
+      uv=((k.KeyE||k.Space||tour.up)?1:0)-((k.KeyQ||k.KeyC||tour.dn)?1:0);
+    tour.x+=(-sy*cp*ff+cy*ss)*sp;
+    tour.z+=(-cy*cp*ff-sy*ss)*sp;
+    tour.y+=(sn*ff+uv)*sp;
+    tour.vy=0;tour.ground=false;tour.cy=tour.y+EYE;
+    let kk=0;LE.forEach((e,i)=>{if(tour.cy>=e)kk=i});tour.lvl=kk;
+    cam.position.set(tour.x,tour.cy,tour.z);cam.rotation.set(tour.pitch,tour.yaw,0,'YXZ');
+    return;
+  }
+
+  if(f||s){
+    const sp=(run?4.2:1.9)*dt*mg,
+      dx=(-sy*f+cy*s)*sp,dz=(-cy*f-sy*s)*sp;
+    for(const[ax,az] of [[dx,dz],[dx,0],[0,dz]]){
+      if(!ax&&!az)continue;
+      if(blocked(ax,az))continue;
+      const g=groundAt(tour.x+ax,tour.z+az,tour.y+STEP+.05);
+      if(g===null||g>tour.y+STEP)continue;
+      tour.x+=ax;tour.z+=az;break;
+    }
+    if(Math.hypot(tour.x-tour.lx,tour.z-tour.lz)>2)refreshNear();
+  }
+  const g=groundAt(tour.x,tour.z,tour.y+STEP+.05);
+  if(g!==null){
+    if(g>=tour.y-.02){tour.y=g;tour.vy=0;tour.ground=true}
+    else if(tour.ground&&tour.y-g<=.5){tour.y=g;tour.vy=0}
+    else{tour.ground=false;tour.vy-=9.8*dt;tour.y+=tour.vy*dt;if(tour.y<=g){tour.y=g;tour.vy=0;tour.ground=true}}
+  }
+  if(tour.y<bounds.min.y-3)tp(tour.lvl);
+  tour.cy+=(tour.y+EYE-tour.cy)*Math.min(1,dt*14);
+  cam.position.set(tour.x,tour.cy,tour.z);cam.rotation.set(tour.pitch,tour.yaw,0,'YXZ');
+}
+function pickCenter(){
+  cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  const r=c3.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=70;
+  items[3].forEach(l=>{
+    if(!vis(l)||l.wp.distanceTo(cam.position)>10)return;v.copy(l.wp).project(cam);if(v.z>1)return;
+    const d=Math.hypot(v.x*r.width/2,v.y*r.height/2);if(d<bd){bd=d;best=l}
+  });
+  if(best)toggle(best);
+}
+/* Toque en pantalla (teléfono): prende/apaga la lámpara más cercana al dedo */
+function tapPick(cx,cy){
+  cam.updateMatrixWorld();cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  const r=c3.getBoundingClientRect(),v=new THREE.Vector3();let best=null,bd=46;
+  items[3].forEach(l=>{
+    if(!vis(l)||l.wp.distanceTo(cam.position)>15)return;v.copy(l.wp).project(cam);if(v.z>1)return;
+    const d=Math.hypot((v.x+1)/2*r.width-(cx-r.left),(1-v.y)/2*r.height-(cy-r.top));if(d<bd){bd=d;best=l}
+  });
+  if(best)toggle(best);
+}
+$('#tour').onclick=()=>tour.on?exitTour():enterTour();
+$('#tourfab').onclick=enterTour;
+$('#tourexit').onclick=exitTour;
+$('#tourghost').onclick=toggleGhost;
+$('#tournight').onclick=()=>$('#noche').onclick();
+$('#tourlv').onclick=e=>{const i=e.target.dataset.t;if(i!=null)tp(+i)};
+
+/* Joystick virtual */
+(function(){
+  const joy=$('#joy'),kn=$('#knob');let jid=null;
+  function mv(e){
+    const r=joy.getBoundingClientRect(),R=r.width/2,lim=R-10;
+    let dx=e.clientX-(r.left+R),dy=e.clientY-(r.top+R);const m=Math.hypot(dx,dy);
+    if(m>lim){dx*=lim/m;dy*=lim/m}
+    kn.style.transform=`translate(${dx}px,${dy}px)`;
+    let jx=dx/lim,jy=-dy/lim;if(Math.hypot(jx,jy)<.12){jx=0;jy=0}
+    tour.joy.x=jx;tour.joy.y=jy;
+  }
+  function end(e){
+    if(e.pointerId!==jid)return;jid=null;kn.style.transform='';tour.joy.x=tour.joy.y=0;
+  }
+  joy.addEventListener('pointerdown',e=>{if(jid!==null)return;jid=e.pointerId;try{joy.setPointerCapture(e.pointerId)}catch(_){}mv(e);e.preventDefault()});
+  joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)mv(e)});
+  joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
+})();
+/* Botones subir / bajar (teléfono) */
+[['#tup','up'],['#tdn','dn']].forEach(([sel,key])=>{
+  const b=$(sel),on=e=>{tour[key]=true;try{b.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()},off=()=>{tour[key]=false};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
+});
+
+/* Mirar con el dedo (teléfono) */
+const tl={id:null,x:0,y:0,sx:0,sy:0,t:0,moved:false};
+c3.addEventListener('pointerdown',e=>{
+  lastPT=e.pointerType;
+  if(!tour.on||e.pointerType!=='touch'||tl.id!==null)return;
+  tl.id=e.pointerId;tl.x=tl.sx=e.clientX;tl.y=tl.sy=e.clientY;tl.t=performance.now();tl.moved=false;
+  try{c3.setPointerCapture(e.pointerId)}catch(_){}
+});
+c3.addEventListener('pointermove',e=>{
+  if(!tour.on||e.pointerId!==tl.id)return;
+  const dx=e.clientX-tl.x,dy=e.clientY-tl.y;tl.x=e.clientX;tl.y=e.clientY;
+  if(Math.hypot(e.clientX-tl.sx,e.clientY-tl.sy)>8)tl.moved=true;
+  if(tl.moved){tour.yaw-=dx*.005;tour.pitch=Math.max(-1.45,Math.min(1.45,tour.pitch-dy*.005))}
+});
+const tEnd=e=>{
+  if(e.pointerId!==tl.id)return;tl.id=null;
+  if(tour.on&&e.type==='pointerup'&&!tl.moved&&performance.now()-tl.t<500)tapPick(e.clientX,e.clientY);
+};
+c3.addEventListener('pointerup',tEnd);c3.addEventListener('pointercancel',tEnd);
+
+c3.addEventListener('click',()=>{
+  if(!tour.on||lastPT==='touch')return;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(document.pointerLockElement!==c3){try{const p=c3.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(_){}return}
+  pickCenter();
+});
+c3.addEventListener('pointerdown',e=>{if(tour.on&&e.pointerType!=='touch')tour.drag=true});
+addEventListener('pointerup',()=>tour.drag=false);
+addEventListener('mousemove',e=>{
+  if(lastPT==='touch')return;
+  if(!tour.on||!(document.pointerLockElement===c3||tour.drag))return;
+  tour.yaw-=e.movementX*.0022;tour.pitch=Math.max(-1.45,Math.min(1.45,tour.pitch-e.movementY*.0022));
+});
+addEventListener('keydown',e=>{
+  const t=e.target.tagName;
+  if(!tour.on||t==='TEXTAREA'||(t==='INPUT'&&!['range','checkbox'].includes(e.target.type)))return;
+  tour.keys[e.code]=true;
+  if(/^Digit[1-9]$/.test(e.code))tp(+e.code.slice(5)-1);
+  if(e.code==='KeyR')tp(tour.lvl);
+  if(e.code==='KeyG')toggleGhost();
+  if(/^Arrow|^Space$/.test(e.code))e.preventDefault();
+});
+addEventListener('keyup',e=>{delete tour.keys[e.code]});
+addEventListener('blur',()=>{tour.keys={}});
+
+let tLast=performance.now();
+(function loop(){
+  requestAnimationFrame(loop);
+  const now=performance.now(),dt=(now-tLast)/1000;tLast=now;
+  if(mode==='3d'&&layers.length){if(tour.on)stepTour(dt);else ctl.update();packLights();rd.render(scene,cam)}
+})();
+let down3=null;
+c3.addEventListener('pointerdown',e=>down3={x:e.clientX,y:e.clientY});
+c3.addEventListener('pointerup',e=>{
+  if(tour.on){down3=null;return}
+  if(!down3||Math.hypot(e.clientX-down3.x,e.clientY-down3.y)>5||!layers.length){down3=null;return}
+  const r=c3.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,v=new THREE.Vector3();let best=null,bd=IS_TOUCH?28:18;
+  items[3].forEach(l=>{
+    if(!vis(l))return;v.copy(l.wp).project(cam);if(v.z>1)return;
+    const d=Math.hypot((v.x+1)/2*r.width-px,(1-v.y)/2*r.height-py);if(d<bd){bd=d;best=l}
+  });
+  if(best)toggle(best);down3=null;
+});
+function addLight(layer,obj,name,type,w){
+  const mats=[],cl=m=>m.clone();
+  obj.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(cl):cl(o.material);mats.push(...[].concat(o.material))}});
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:gtex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+  glow.add(sp);
+  layer.lights.push({name,type,w,on:true,obj,mats,sp,layer,lv:0,wp:new THREE.Vector3()});
+}
+function applyOp(l){
+  l.root.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(m=>{
+    if(m.userData.o0==null)m.userData.o0=m.opacity;
+    m.opacity=m.userData.o0*l.op;m.transparent=l.op<1||m.userData.o0<1;m.depthWrite=l.op>=.95;m.needsUpdate=true;
+  })});
+}
+function autoOp(){
+  const hasL=layers.some(l=>l.lights.length);
+  layers.forEach(l=>{l.op=hasL&&!l.lights.length?.4:1;applyOp(l)});
+}
+function addLayer(layer){
+  if(tour.on)exitTour();
+  layer.root.updateMatrixWorld(true);
+  if(layer.ifc){const s=new THREE.Box3().setFromObject(layer.root).getSize(new THREE.Vector3());layer.root.rotation.x=(s.z<s.y&&s.z<s.x)?-Math.PI/2:0}
+  layer.off=[0,0,0];world.add(layer.root);layers.push(layer);
+  items[3]=layers.flatMap(l=>l.lights);
+  layer.root.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(patch)});
+  autoOp();updateWP();if(layers.length===1)fit3();
+  ambient();setMode('3d');light3();layersUI();levelsUI();panel();
+}
+function layersUI(){
+  $('#layers').innerHTML=layers.map((l,i)=>`<div class="ly">
+   <div class="row"><input type="checkbox" data-v="${i}" ${l.root.visible?'checked':''}><span class="n" title="${l.name}">${l.name}</span><small>${l.lights.length} lum.</small><button data-x="${i}" style="padding:2px 8px">✕</button></div>
+   <div class="row"><small>Opacidad</small><input type="range" min="5" max="100" value="${l.op*100}" data-o="${i}"></div>
+   <div class="row"><small>Mover (m)</small>X<input type="number" step=".1" value="${l.off[0]}" data-p="${i},0">Y<input type="number" step=".1" value="${l.off[1]}" data-p="${i},1">Z<input type="number" step=".1" value="${l.off[2]}" data-p="${i},2"></div>
+  </div>`).join('')||'<small>Sin capas. Abre uno o varios IFC/FBX/GLB.</small>';
+}
+$('#layers').onchange=e=>{const i=e.target.dataset.v;if(i!=null){layers[i].root.visible=e.target.checked;refreshBounds();light3()}};
+$('#layers').oninput=e=>{
+  const o=e.target.dataset.o,p=e.target.dataset.p;
+  if(o!=null){layers[o].op=e.target.value/100;applyOp(layers[o])}
+  if(p){const [i,k]=p.split(',').map(Number);layers[i].off[k]=+e.target.value||0;layers[i].root.position.set(...layers[i].off);updateWP()}
+};
+$('#layers').onclick=e=>{
+  const i=e.target.dataset.x;if(i==null)return;const L=layers[i];
+  if(tour.on)exitTour();
+  L.lights.forEach(x=>glow.remove(x.sp));world.remove(L.root);layers.splice(i,1);
+  items[3]=layers.flatMap(l=>l.lights);autoOp();updateWP();layersUI();levelsUI();apply();
+  if(!layers.length)$('#hint').style.display='grid';
+  sync();
+};
+$('#rot').onclick=()=>{if(tour.on)exitTour();layers.forEach(l=>{l.root.rotation.x=l.root.rotation.x?0:-Math.PI/2});updateWP();fit3()};
+function levelsUI(){
+  const s=layers.flatMap(l=>l.storeys||[]).sort((a,b)=>a.el-b.el),g=[];
+  s.forEach(x=>{const p=g[g.length-1];if(p&&x.el-p.el<1)g[g.length-1]=x;else g.push(x)});
+  $('#lv').innerHTML=g.map((x,i)=>`<button data-h="${i<g.length-1?g[i+1].el-.05:''}">${x.n}</button>`).join('')+'<button data-h="">Todo</button>';
+}
+$('#lv').onclick=e=>{
+  const h=e.target.dataset.h;if(h==null||bounds.isEmpty())return;
+  const t=h===''?100:(+h-bounds.min.y)/(bounds.max.y-bounds.min.y)*100;
+  $('#cut').value=Math.min(100,Math.max(1,t));updateCut();
+};
+
+/* ---------- FBX / GLB ---------- */
+const LIGHT_RX=/lumin|light|lamp|downlight|spot|foco|plaf[oó]n|aplique/i;
+async function loadMesh(f,ext){
+  const buf=await f.arrayBuffer(),g=ext==='fbx'?new THREE.FBXLoader().parse(buf,''):
+    await new Promise((ok,no)=>new THREE.GLTFLoader().parse(buf,'',r=>ok(r.scene),no));
+  const root=new THREE.Group();root.add(g);
+  const layer={name:f.name,root,lights:[],counts:{}},hasMesh=o=>{let m=false;o.traverse(x=>{if(x.isMesh)m=true});return m};
+  (function walk(o){
+    for(const c of [...o.children]){
+      if(LIGHT_RX.test(c.name||'')&&hasMesh(c))addLight(layer,c,c.name||'Luminaria','Luminarias',12);else walk(c);
+    }
+  })(g);
+  addLayer(layer);
+  st(f.name+' · capa agregada ('+layer.lights.length+' luminarias reconocidas por nombre). Para reconocerlas con precisión usa IFC.');
+}
+
+/* ---------- IFC ---------- */
+let ifcApi=null;
+const IFC_BASES=['https://cdn.jsdelivr.net/npm/web-ifc@0.0.57/','https://unpkg.com/web-ifc@0.0.57/','https://cdn.jsdelivr.net/npm/web-ifc@0.0.44/','https://cdn.jsdelivr.net/npm/web-ifc@0.0.36/'];
+const addScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('no cargó el script'));document.head.appendChild(s)});
+async function initIFC(){
+  if(ifcApi)return;const errs=[];
+  for(const b of IFC_BASES){
+    const v=b.match(/@([\d.]+)/)[1]+(b.includes('unpkg')?' unpkg':'');
+    try{
+      st('Iniciando lector IFC v'+v+'…');window.WebIFC=undefined;
+      await addScript(b+'web-ifc-api-browser.js');
+      if(!window.WebIFC||!WebIFC.IfcAPI)throw new Error('la librería cargó pero no expone IfcAPI');
+      const api=new WebIFC.IfcAPI();api.SetWasmPath(b,true);await api.Init();ifcApi=api;return;
+    }catch(e){errs.push('v'+v+': '+(e.message||e));console.warn('web-ifc',v,e)}
+  }
+  throw new Error('No se pudo iniciar web-ifc → '+errs.join(' | '));
+}
+/* Revit exporta las luminarias como IfcFlowTerminal y los apagadores/contactos como IfcBuildingElementProxy:
+   se reconocen por el nombre. El orden importa ("iluminación" aparece en el nombre de apagadores y tablero). */
+const CLS=[['Apagadores',/interruptor|apagador|switch/i],['Contactos',/toma|contacto|outlet/i],['Tableros',/cuadro|tablero|panel/i],
+  ['Luminarias',/foco|luminaria|pil_|l[aá]mpara|downlight|spot|aplique|plaf[oó]n|(^|[^a-z])luz([^a-z]|$)/i],['Ventiladores',/ventilador/i]];
+const dec=s=>(s||'').replace(/\\X\\([0-9A-F]{2})/gi,(m,h)=>String.fromCharCode(parseInt(h,16)));
+const classify=n=>{for(const [c,rx] of CLS)if(rx.test(n))return c;return null};
+const IFC_TYPES=['IFCLIGHTFIXTURE','IFCFLOWTERMINAL','IFCBUILDINGELEMENTPROXY','IFCOUTLET','IFCSWITCHINGDEVICE','IFCELECTRICDISTRIBUTIONBOARD','IFCELECTRICDISTRIBUTIONPOINT','IFCELECTRICAPPLIANCE'];
+async function loadIFC(f){
+  await initIFC();
+  st('Leyendo '+f.name+' (los IFC grandes pueden tardar uno o dos minutos)…');
+  const id=ifcApi.OpenModel(new Uint8Array(await f.arrayBuffer()),{COORDINATE_TO_ORIGIN:false});
+  if(id<0)throw new Error('El archivo IFC no se pudo leer');
+  const root=new THREE.Group(),byId={},mc={};let nm=0;
+  ifcApi.StreamAllMeshes(id,fm=>{
+    const g=new THREE.Group();
+    for(let i=0;i<fm.geometries.size();i++){
+      const pg=fm.geometries.get(i),ge=ifcApi.GetGeometry(id,pg.geometryExpressID),
+        v=ifcApi.GetVertexArray(ge.GetVertexData(),ge.GetVertexDataSize()).slice(),
+        ix=ifcApi.GetIndexArray(ge.GetIndexData(),ge.GetIndexDataSize()).slice(),
+        bg=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(v,6),c=pg.color,k=[c.x,c.y,c.z,c.w].map(x=>x.toFixed(2)).join();
+      bg.setAttribute('position',new THREE.InterleavedBufferAttribute(ib,3,0));
+      bg.setAttribute('normal',new THREE.InterleavedBufferAttribute(ib,3,3));
+      bg.setIndex(new THREE.BufferAttribute(ix,1));
+      mc[k]=mc[k]||new THREE.MeshStandardMaterial({color:new THREE.Color(c.x,c.y,c.z),opacity:c.w,transparent:c.w<1,side:THREE.DoubleSide});
+      const m=new THREE.Mesh(bg,mc[k]);m.matrix.fromArray(pg.flatTransformation);m.matrixAutoUpdate=false;g.add(m);ge.delete();nm++;
+    }
+    byId[fm.expressID]=g;root.add(g);
+  });
+  if(!nm)throw new Error('El IFC no contiene geometría visible (exportar con geometría 3D)');
+  const layer={name:f.name,root,lights:[],counts:{},storeys:[],ifc:true};
+  for(const tn of IFC_TYPES){
+    const t=WebIFC[tn];if(t==null)continue;
+    const ids=ifcApi.GetLineIDsWithType(id,t);
+    for(let i=0;i<ids.size();i++){
+      const e=ids.get(i),g=byId[e];if(!g)continue;
+      let nmx='';try{nmx=dec(ifcApi.GetLine(id,e).Name.value)}catch(_){}
+      const cat=tn==='IFCLIGHTFIXTURE'?'Luminarias':classify(nmx);if(!cat)continue;
+      if(cat==='Luminarias'){
+        const label=nmx.replace(/:\d+$/,'')||'Luminaria',m=label.match(/(\d+(?:[.,]\d+)?)\s*W\b/i);
+        addLight(layer,g,'Lum. '+(layer.lights.length+1)+' (#'+e+')',label,m?+m[1].replace(',','.'):10);
+      }else layer.counts[cat]=(layer.counts[cat]||0)+1;
+    }
+  }
+  try{
+    const sid=ifcApi.GetLineIDsWithType(id,WebIFC.IFCBUILDINGSTOREY);
+    for(let i=0;i<sid.size();i++){const s=ifcApi.GetLine(id,sid.get(i));layer.storeys.push({n:dec(s.Name.value),el:+s.Elevation.value})}
+  }catch(e){console.warn('niveles',e)}
+  try{ifcApi.CloseModel(id)}catch(_){}
+  addLayer(layer);
+  st(f.name+' · capa agregada: '+layer.lights.length+' luminarias'+Object.entries(layer.counts).map(([n,v])=>', '+v+' '+n.toLowerCase()).join('')+'. Capas totales: '+layers.length);
+}
+
+/* ---------- Ajustes generales ---------- */
+function resize(){
+  const r=$('#stage').getBoundingClientRect(),d=devicePixelRatio||1;
+  c2.width=r.width*d;c2.height=r.height*d;rd.setPixelRatio(Math.min(d,2));rd.setSize(r.width,r.height,false);cam.aspect=r.width/r.height||1;cam.updateProjectionMatrix();draw();
+}
+new ResizeObserver(resize).observe($('#stage'));
+const fit=()=>mode==='2d'?fit2():(tour.on?tp(tour.lvl):fit3());
+$('#fit').onclick=fit;
+$('#d').oninput=e=>{dark=e.target.value/100;ambient();draw()};
+$('#fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>{resize();fit()},60));
+ambient();layersUI();panel();sync();
+</script>
+</body>
+</html>
